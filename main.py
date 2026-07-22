@@ -4,7 +4,7 @@ import time
 import traceback
 import requests
 from bs4 import BeautifulSoup
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template, request
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import TimeoutException
@@ -12,10 +12,7 @@ from selenium.webdriver.chrome.service import Service
 
 app = Flask(__name__)
 
-def run_automation():
-    # ==========================================
-    # PART 1: Scrape Zillow-Clone for Property Data
-    # ==========================================
+def scrape_zillow_listings():
     header = {
         "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/84.0.4147.125 Safari/537.36",
         "Accept-Language": "en-GB,en-US;q=0.9,en;q=0.8"
@@ -27,19 +24,18 @@ def run_automation():
 
     all_link_elements = soup.select(".StyledPropertyCardDataWrapper a") 
     all_links = [link["href"] for link in all_link_elements] 
-    print(f"There are {len(all_links)} links to individual listings in total.")
 
     all_address_elements = soup.select(".StyledPropertyCardDataWrapper address")
     all_addresses = [address.get_text().replace(" | ", " ").strip() for address in all_address_elements]
-    print(f"Scraped {len(all_addresses)} addresses.")
 
     all_price_elements = soup.select(".PropertyCardWrapper span")
     all_prices = [price.get_text().replace("/mo", "").split("+")[0] for price in all_price_elements if "$" in price.text]
-    print(f"Scraped {len(all_prices)} prices.")
 
-    # ==========================================
-    # PART 2: Fill in the Google Form using Selenium
-    # ==========================================
+    return all_links, all_addresses, all_prices
+
+def run_automation():
+    all_links, all_addresses, all_prices = scrape_zillow_listings()
+
     chrome_options = webdriver.ChromeOptions()
     chrome_options.add_argument("--headless=new")
     chrome_options.add_argument("--no-sandbox")
@@ -48,7 +44,6 @@ def run_automation():
     chrome_options.add_experimental_option("detach", True)
     chrome_options.page_load_strategy = 'eager'
 
-    # Check for Linux system chromium paths (e.g., inside Render Docker container)
     chromium_bin = os.environ.get("CHROME_BIN", "/usr/bin/chromium")
     chromedriver_bin = os.environ.get("CHROMEDRIVER_PATH", "/usr/bin/chromedriver")
 
@@ -65,13 +60,14 @@ def run_automation():
 
     FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScCawMUDubmzrEjslcCVI0Vm7Zm897fFHbnd1PkyJyN24ujhQ/viewform?usp=sf_link"
 
+    submitted_count = 0
     for n in range(len(all_links)):
         try:
             driver.get(FORM_URL)
         except TimeoutException:
             driver.execute_script("window.stop();")
             
-        time.sleep(2)
+        time.sleep(1)
 
         address = driver.find_element(by=By.XPATH, value='//*[@id="mG61Hd"]/div[2]/div/div[2]/div[1]/div/div/div[2]/div/div[1]/div/div[1]/input')
         price = driver.find_element(by=By.XPATH, value='//*[@id="mG61Hd"]/div[2]/div/div[2]/div[2]/div/div/div[2]/div/div[1]/div/div[1]/input')
@@ -82,22 +78,43 @@ def run_automation():
         price.send_keys(all_prices[n])
         link.send_keys(all_links[n])
         submit_button.click()
+        submitted_count += 1
         
-        time.sleep(1)
+        time.sleep(0.5)
 
     driver.quit()
-    print("Finished submitting all entries!")
-    return f"Successfully submitted {len(all_links)} property entries!"
+    return submitted_count
 
 @app.route("/")
 def home():
-    return "<h1>Web Scraping & Data Entry Automation Service</h1><p>Visit <code>/run</code> to trigger the automation task.</p>"
+    return render_template("index.html")
 
-@app.route("/run")
+@app.route("/api/scrape")
+def api_scrape():
+    try:
+        links, addresses, prices = scrape_zillow_listings()
+        listings = []
+        for i in range(min(len(links), len(addresses), len(prices))):
+            listings.append({
+                "address": addresses[i],
+                "price": prices[i],
+                "link": links[i]
+            })
+        return jsonify({"status": "success", "data": listings})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route("/run", methods=["GET"])
+@app.route("/api/run", methods=["GET", "POST"])
 def trigger_run():
     try:
-        result = run_automation()
-        return jsonify({"status": "success", "message": result})
+        count = run_automation()
+        return jsonify({
+            "status": "success", 
+            "count": count,
+            "message": f"Successfully scraped & submitted {count} property entries into Google Form!"
+        })
     except Exception as e:
         traceback.print_exc()
         return jsonify({

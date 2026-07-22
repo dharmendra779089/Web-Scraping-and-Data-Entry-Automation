@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zillow Scraper & Data Entry Automation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --card-bg: rgba(18, 24, 38, 0.75);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --text-main: #f3f4f6;
+            --text-sub: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(6, 182, 212, 0.05) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header Styling */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--card-border);
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .brand-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            color: white;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .brand h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand p {
+            color: var(--text-sub);
+            font-size: 0.875rem;
+        }
+
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-sub);
+        }
+
+        .status-dot.active {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-dot.running {
+            background: var(--accent-blue);
+            box-shadow: 0 0 10px var(--accent-blue);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .stat-blue { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); }
+        .stat-purple { background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); }
+        .stat-cyan { background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); }
+        .stat-green { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
+
+        .stat-info h3 {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .stat-info p {
+            color: var(--text-sub);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Control Panel Card */
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .card-header h2 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 0.9rem 1.5rem;
+            border-radius: 12px;
+            border: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            transition: all 0.25s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            color: white;
+            box-shadow: 0 4px 20px rgba(59, 130, 246, 0.35);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(59, 130, 246, 0.5);
+            filter: brightness(1.1);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            border: 1px solid var(--card-border);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* External Links Box */
+        .link-box {
+            margin-top: 1.25rem;
+            padding: 1rem;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px dashed var(--card-border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .link-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-sub);
+        }
+
+        .link-item a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .link-item a:hover {
+            text-decoration: underline;
+        }
+
+        /* Console Output */
+        .console {
+            background: #050811;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            height: 230px;
+            overflow-y: auto;
+            color: #4ade80;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .console-line {
+            line-height: 1.4;
+            word-break: break-all;
+        }
+
+        .console-line.info { color: #60a5fa; }
+        .console-line.warn { color: #fbbf24; }
+        .console-line.error { color: #f87171; }
+        .console-line.success { color: #4ade80; }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+            transition: width 0.3s ease;
+            border-radius: 9999px;
+        }
+
+        /* Table Styling */
+        .table-container {
+            overflow-x: auto;
+            margin-top: 1rem;
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.875rem;
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.04);
+            padding: 0.9rem 1rem;
+            color: var(--text-sub);
+            font-weight: 600;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .price-badge {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 1rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.5rem;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            color: white;
+            font-size: 0.875rem;
+            outline: none;
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-sub);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <div>
+                    <h1>Zillow & Google Form Automation</h1>
+                    <p>Scrape property listings & auto-fill Google Forms via Headless Selenium</p>
+                </div>
+            </div>
+            <div class="status-badge" id="statusBadge">
+                <span class="status-dot active" id="statusDot"></span>
+                <span id="statusText">System Ready</span>
+            </div>
+        </header>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon stat-blue">
+                    <i class="fa-solid fa-building"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="statTotalScraped">--</h3>
+                    <p>Scraped Listings</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-green">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="statSubmissions">0</h3>
+                    <p>Form Submissions</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-purple">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Headless Chrome</h3>
+                    <p>Automation Driver</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon stat-cyan">
+                    <i class="fa-solid fa-server"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Render Docker</h3>
+                    <p>Cloud Environment</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Controls Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-sliders" style="color: var(--accent-blue);"></i> Automation Control</h2>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="btnRun" onclick="runFullAutomation()">
+                        <i class="fa-solid fa-play"></i> Run Full Automation
+                    </button>
+                    <button class="btn btn-secondary" id="btnPreview" onclick="fetchPreviewData()">
+                        <i class="fa-solid fa-eye"></i> Preview Scraped Listings
+                    </button>
+                </div>
+
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="progressBar"></div>
+                    </div>
+                </div>
+
+                <div class="link-box">
+                    <div class="link-item">
+                        <span>Target Scrape Source:</span>
+                        <a href="https://appbrewery.github.io/Zillow-Clone/" target="_blank">
+                            Zillow Clone <i class="fa-solid fa-up-right-from-square"></i>
+                        </a>
+                    </div>
+                    <div class="link-item">
+                        <span>Target Form Destination:</span>
+                        <a href="https://docs.google.com/forms/d/e/1FAIpQLScCawMUDubmzrEjslcCVI0Vm7Zm897fFHbnd1PkyJyN24ujhQ/viewform" target="_blank">
+                            Google Form <i class="fa-solid fa-up-right-from-square"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Console Log Output Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-terminal" style="color: var(--accent-cyan);"></i> Execution Logs</h2>
+                    <button style="background: none; border: none; color: var(--text-sub); cursor: pointer;" onclick="clearConsole()">
+                        <i class="fa-solid fa-trash-can"></i> Clear
+                    </button>
+                </div>
+                <div class="console" id="consoleOutput">
+                    <div class="console-line info">[System] Control panel initialized.</div>
+                    <div class="console-line info">[System] Click 'Run Full Automation' or 'Preview Scraped Listings' to begin.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Listings Table Card -->
+        <div class="card">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-list-check" style="color: var(--accent-purple);"></i> Scraped Property Data</h2>
+            </div>
+            
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="searchInput" placeholder="Search addresses or prices..." onkeyup="filterTable()">
+            </div>
+
+            <div class="table-container">
+                <table id="listingsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Address</th>
+                            <th>Monthly Rent</th>
+                            <th>Listing URL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-sub); padding: 2rem;">
+                                No data loaded. Click <b>"Preview Scraped Listings"</b> to load data.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allListingsData = [];
+
+        function logConsole(message, type = 'info') {
+            const consoleOutput = document.getElementById('consoleOutput');
+            const timeStr = new Date().toLocaleTimeString();
+            const line = document.createElement('div');
+            line.className = `console-line ${type}`;
+            line.innerText = `[${timeStr}] ${message}`;
+            consoleOutput.appendChild(line);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        function clearConsole() {
+            document.getElementById('consoleOutput').innerHTML = '';
+        }
+
+        function setStatus(text, state) {
+            const badge = document.getElementById('statusText');
+            const dot = document.getElementById('statusDot');
+            badge.innerText = text;
+            dot.className = 'status-dot ' + (state === 'running' ? 'running' : 'active');
+        }
+
+        async function fetchPreviewData() {
+            const btn = document.getElementById('btnPreview');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Scraping Zillow...';
+            setStatus('Scraping Listings...', 'running');
+            logConsole('Sending HTTP request to Zillow Clone source...', 'info');
+
+            try {
+                const response = await fetch('/api/scrape');
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    allListingsData = result.data;
+                    document.getElementById('statTotalScraped').innerText = allListingsData.length;
+                    renderTable(allListingsData);
+                    logConsole(`Scraped ${allListingsData.length} property listings successfully!`, 'success');
+                    setStatus('Preview Loaded', 'idle');
+                } else {
+                    logConsole(`Error previewing data: ${result.message}`, 'error');
+                    setStatus('Scrape Error', 'idle');
+                }
+            } catch (err) {
+                logConsole(`Network Error: ${err.message}`, 'error');
+                setStatus('Network Error', 'idle');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-eye"></i> Preview Scraped Listings';
+            }
+        }
+
+        async function runFullAutomation() {
+            const btnRun = document.getElementById('btnRun');
+            const btnPreview = document.getElementById('btnPreview');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressBar = document.getElementById('progressBar');
+
+            btnRun.disabled = true;
+            btnPreview.disabled = true;
+            btnRun.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Running Automation...';
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '20%';
+
+            setStatus('Running Automation Job...', 'running');
+            logConsole('Initiating full automation sequence...', 'info');
+            logConsole('Part 1: Extracting property listings from Zillow-Clone...', 'info');
+
+            setTimeout(() => { progressBar.style.width = '50%'; }, 2000);
+
+            try {
+                logConsole('Part 2: Launching Headless Chromium WebDriver...', 'info');
+                logConsole('Submitting listings to Google Form...', 'warn');
+
+                const response = await fetch('/api/run', { method: 'POST' });
+                const result = await response.json();
+
+                if (response.ok && result.status === 'success') {
+                    progressBar.style.width = '100%';
+                    logConsole(result.message, 'success');
+                    logConsole('All Google Form entries submitted successfully! 🎉', 'success');
+                    setStatus('Automation Completed', 'idle');
+
+                    if (result.count) {
+                        document.getElementById('statSubmissions').innerText = result.count;
+                        document.getElementById('statTotalScraped').innerText = result.count;
+                    }
+                } else {
+                    logConsole(`Automation Failed: ${result.message || 'Unknown error'}`, 'error');
+                    setStatus('Job Failed', 'idle');
+                }
+            } catch (err) {
+                logConsole(`Execution Error: ${err.message}`, 'error');
+                setStatus('Execution Error', 'idle');
+            } finally {
+                btnRun.disabled = false;
+                btnPreview.disabled = false;
+                btnRun.innerHTML = '<i class="fa-solid fa-play"></i> Run Full Automation';
+                setTimeout(() => { progressContainer.style.display = 'none'; }, 3000);
+            }
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-sub); padding: 2rem;">No matching listings found.</td></tr>`;
+                return;
+            }
+
+            data.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><b>#${index + 1}</b></td>
+                    <td>${escapeHtml(item.address)}</td>
+                    <td><span class="price-badge">${escapeHtml(item.price)}</span></td>
+                    <td>
+                        <a href="${escapeHtml(item.link)}" target="_blank" style="color: var(--accent-cyan); text-decoration: none;">
+                            View Listing <i class="fa-solid fa-arrow-up-right-from-square" style="font-size: 0.75rem;"></i>
+                        </a>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterTable() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = allListingsData.filter(item => 
+                item.address.toLowerCase().includes(query) || 
+                item.price.toLowerCase().includes(query)
+            );
+            renderTable(filtered);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        // Auto fetch preview on initial page load
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchPreviewData();
+        });
+    </script>
+</body>
+</html>
