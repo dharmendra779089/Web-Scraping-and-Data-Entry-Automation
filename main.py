@@ -62,7 +62,10 @@ print(f"Scraped {len(all_prices)} prices.")
 
 # Create an options object to customize how the Chrome browser launches
 chrome_options = webdriver.ChromeOptions()
-# Add the 'detach' option so the browser window remains open even after the Python script finishes running
+# Add options for headless/cloud execution (e.g. Render/Linux container support)
+chrome_options.add_argument("--headless=new")
+chrome_options.add_argument("--no-sandbox")
+chrome_options.add_argument("--disable-dev-shm-usage")
 chrome_options.add_experimental_option("detach", True)
 
 # FIX 1: Change the page load strategy. 'Eager' tells Selenium to stop waiting once the basic HTML loads, 
