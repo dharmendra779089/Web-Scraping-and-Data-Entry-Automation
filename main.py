@@ -1,11 +1,14 @@
 # --- IMPORTS ---
+import os
 import time
+import traceback
 import requests
 from bs4 import BeautifulSoup
 from flask import Flask, jsonify
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.chrome.service import Service
 
 app = Flask(__name__)
 
@@ -41,10 +44,23 @@ def run_automation():
     chrome_options.add_argument("--headless=new")
     chrome_options.add_argument("--no-sandbox")
     chrome_options.add_argument("--disable-dev-shm-usage")
+    chrome_options.add_argument("--disable-gpu")
     chrome_options.add_experimental_option("detach", True)
     chrome_options.page_load_strategy = 'eager'
 
-    driver = webdriver.Chrome(options=chrome_options)
+    # Check for Linux system chromium paths (e.g., inside Render Docker container)
+    chromium_bin = os.environ.get("CHROME_BIN", "/usr/bin/chromium")
+    chromedriver_bin = os.environ.get("CHROMEDRIVER_PATH", "/usr/bin/chromedriver")
+
+    if os.path.exists(chromium_bin):
+        chrome_options.binary_location = chromium_bin
+
+    if os.path.exists(chromedriver_bin):
+        service = Service(executable_path=chromedriver_bin)
+        driver = webdriver.Chrome(service=service, options=chrome_options)
+    else:
+        driver = webdriver.Chrome(options=chrome_options)
+
     driver.set_page_load_timeout(15) 
 
     FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScCawMUDubmzrEjslcCVI0Vm7Zm897fFHbnd1PkyJyN24ujhQ/viewform?usp=sf_link"
@@ -83,7 +99,13 @@ def trigger_run():
         result = run_automation()
         return jsonify({"status": "success", "message": result})
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        traceback.print_exc()
+        return jsonify({
+            "status": "error",
+            "error_type": type(e).__name__,
+            "message": str(e)
+        }), 500
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
